@@ -1,0 +1,247 @@
+# ==============================================================
+# AeroShield — Docker Compose
+# Cybersecurity audit platform for airport IoT/OT equipment
+# UNDERTAKER — CNISAI/AVSEC 2026 (ANAC-Togo)
+# ==============================================================
+
+services:
+  # ---------------------------------------------------------------
+  # TARGET-1: Simulated vulnerable airport security device
+  # Exposes: Telnet (23), HTTP (80), SNMP (161/udp)
+  # ---------------------------------------------------------------
+  target-1:
+    build:
+      context: ./target
+      dockerfile: Dockerfile
+    container_name: aeroshield-target-1
+    hostname: target-1
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.10
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-2: Simulated IP Camera (IoT)
+  # Exposes: SSH (22), HTTP (80), RTSP (554)
+  # ---------------------------------------------------------------
+  target-2:
+    build:
+      context: ./target-2
+      dockerfile: Dockerfile
+    container_name: aeroshield-target-2
+    hostname: target-2
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.11
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-3: Simulated BHS PLC (OT)
+  # Exposes: FTP (21), Modbus/TCP (502)
+  # ---------------------------------------------------------------
+  target-3:
+    build:
+      context: ./target-3
+      dockerfile: Dockerfile
+    container_name: aeroshield-target-3
+    hostname: target-3
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.12
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-4: FIDS Display Controller
+  # ---------------------------------------------------------------
+  target-4:
+    build:
+      context: ./target-4
+    container_name: aeroshield-target-4
+    hostname: target-4
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.13
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-5: Access Control Panel
+  # ---------------------------------------------------------------
+  target-5:
+    build:
+      context: ./target-5
+    container_name: aeroshield-target-5
+    hostname: target-5
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.14
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-6: Runway Lighting SCADA
+  # ---------------------------------------------------------------
+  target-6:
+    build:
+      context: ./target-6
+    container_name: aeroshield-target-6
+    hostname: target-6
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.15
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-7: HVAC Controller
+  # ---------------------------------------------------------------
+  target-7:
+    build:
+      context: ./target-7
+    container_name: aeroshield-target-7
+    hostname: target-7
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.16
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-8: Fire Alarm Control Panel
+  # ---------------------------------------------------------------
+  target-8:
+    build:
+      context: ./target-8
+    container_name: aeroshield-target-8
+    hostname: target-8
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.17
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-9: Passenger WiFi Gateway
+  # ---------------------------------------------------------------
+  target-9:
+    build:
+      context: ./target-9
+    container_name: aeroshield-target-9
+    hostname: target-9
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.18
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # TARGET-10: Fuel Management SCADA
+  # ---------------------------------------------------------------
+  target-10:
+    build:
+      context: ./target-10
+    container_name: aeroshield-target-10
+    hostname: target-10
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.19
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # ZEEK: Passive network traffic analyzer
+  # network_mode: host → Zeek runs on the HOST network stack,
+  # so it sees the Docker bridge interface (br-xxxx) and captures
+  # ALL traffic between targets, backend, and scanners in real-time.
+  # ---------------------------------------------------------------
+  zeek:
+    build:
+      context: ./zeek
+      dockerfile: Dockerfile
+    container_name: aeroshield-zeek
+    hostname: zeek
+    # HOST mode: Zeek sees the Docker bridge interface directly
+    network_mode: host
+    volumes:
+      - zeek-logs:/var/log/zeek
+    restart: unless-stopped
+    # Needs full privileges to capture on bridge interfaces
+    privileged: true
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    environment:
+      # The bridge subnet to detect the right interface
+      - ZEEK_TARGET_SUBNET=172.28.0.0/24
+
+  # ---------------------------------------------------------------
+  # BACKEND: FastAPI — orchestrates scan, CVE, AI pipeline
+  # ---------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: aeroshield-backend
+    hostname: backend
+    ports:
+      - "8000:8000"
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.30
+    environment:
+      - ENVIRONMENT=development
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - AI_MODEL=${AI_MODEL:-deepseek-v4-pro}
+      - NVD_API_KEY=${NVD_API_KEY:-}
+      - TARGET_NETWORK=172.28.0.0/24
+    volumes:
+      - ./backend:/app  # Hot-reload in development
+      - zeek-logs:/var/log/zeek:ro  # Read Zeek logs
+    depends_on:
+      - target-1
+      - target-2
+      - target-3
+      - target-4
+      - target-5
+      - target-6
+      - target-7
+      - target-8
+      - target-9
+      - target-10
+      - zeek
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # FRONTEND: React (Vite) — cybersecurity dashboard
+  # ---------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: aeroshield-frontend
+    hostname: frontend
+    ports:
+      - "5173:5173"
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.40
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    volumes:
+      - ./frontend:/app          # Hot-reload in development
+      - /app/node_modules        # Prevent overwriting node_modules
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+# ---------------------------------------------------------------
+# Networks
+# ---------------------------------------------------------------
+networks:
+  aeroshield-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
+
+# ---------------------------------------------------------------
+# Volumes
+# ---------------------------------------------------------------
+volumes:
+  zeek-logs:
+    driver: local
