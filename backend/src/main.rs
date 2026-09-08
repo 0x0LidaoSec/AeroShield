@@ -14,9 +14,7 @@ use tokio::sync::RwLock;
 use tower_http::cors::{Any, CorsLayer};
 use tracing::{error, info};
 
-pub mod models;
-
-use models::{ScanRequest, ScanResult, Target};
+use aeroshield_backend::models::{ScanRequest, ScanResult, Target};
 
 #[derive(Clone)]
 struct AppState {
