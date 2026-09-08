@@ -21,13 +21,11 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # TARGET-2: Simulated IP Camera (IoT)
-  # Exposes: SSH (22), HTTP (80), RTSP (554)
+  # TARGET-2: Simulated IP Camera (IoT) - NOW USING METASPLOITABLE
+  # Exposes: SSH, FTP, Telnet, HTTP (Vulnerable)
   # ---------------------------------------------------------------
   target-2:
-    build:
-      context: ./target-2
-      dockerfile: Dockerfile
+    image: tleemcjr/metasploitable2:latest
     container_name: aeroshield-target-2
     hostname: target-2
     networks:
@@ -168,7 +166,23 @@ services:
       - ZEEK_TARGET_SUBNET=172.28.0.0/24
 
   # ---------------------------------------------------------------
-  # BACKEND: FastAPI — orchestrates scan, CVE, AI pipeline
+  # FOUNDATIONDB: Distributed Key-Value Store
+  # ---------------------------------------------------------------
+  foundationdb:
+    image: foundationdb/foundationdb:7.1.41
+    container_name: aeroshield-fdb
+    hostname: foundationdb
+    ports:
+      - "4500:4500"
+    networks:
+      aeroshield-net:
+        ipv4_address: 172.28.0.50
+    volumes:
+      - fdb-data:/var/fdb/data
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # BACKEND: Axum (Rust) — orchestrates scan, FDB, Zeek, AI pipeline
   # ---------------------------------------------------------------
   backend:
     build:
@@ -185,28 +199,19 @@ services:
       - ENVIRONMENT=development
       - CORS_ORIGINS=http://localhost:5173,http://localhost:3000
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
-      - AI_MODEL=${AI_MODEL:-deepseek-v4-pro}
+      - AI_MODEL=${AI_MODEL:-deepseek-chat}
       - NVD_API_KEY=${NVD_API_KEY:-}
       - TARGET_NETWORK=172.28.0.0/24
+      - FDB_CLUSTER_FILE=/etc/foundationdb/fdb.cluster
     volumes:
-      - ./backend:/app  # Hot-reload in development
       - zeek-logs:/var/log/zeek:ro  # Read Zeek logs
     depends_on:
-      - target-1
-      - target-2
-      - target-3
-      - target-4
-      - target-5
-      - target-6
-      - target-7
-      - target-8
-      - target-9
-      - target-10
+      - foundationdb
       - zeek
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # FRONTEND: React (Vite) — cybersecurity dashboard
+  # FRONTEND: Yew (WebAssembly) — cybersecurity dashboard
   # ---------------------------------------------------------------
   frontend:
     build:
@@ -215,15 +220,10 @@ services:
     container_name: aeroshield-frontend
     hostname: frontend
     ports:
-      - "5173:5173"
+      - "5173:80"
     networks:
       aeroshield-net:
         ipv4_address: 172.28.0.40
-    environment:
-      - VITE_API_URL=http://localhost:8000
-    volumes:
-      - ./frontend:/app          # Hot-reload in development
-      - /app/node_modules        # Prevent overwriting node_modules
     depends_on:
       - backend
     restart: unless-stopped
@@ -244,4 +244,6 @@ networks:
 # ---------------------------------------------------------------
 volumes:
   zeek-logs:
+    driver: local
+  fdb-data:
     driver: local

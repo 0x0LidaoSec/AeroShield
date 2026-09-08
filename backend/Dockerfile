@@ -1,26 +1,42 @@
-FROM python:3.12-slim
+# ==========================================
+# AeroShield — Rust Backend
+# ==========================================
+FROM rust:1.80-slim as builder
 
-LABEL maintainer="UNDERTAKER — CNISAI/AVSEC 2026"
-LABEL project="AeroShield"
+LABEL maintainer="UNDERTAKER"
 
-# Install nmap (required by python-nmap) and networking tools
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-        nmap \
-        iputils-ping \
-        curl \
-    && rm -rf /var/lib/apt/lists/*
+# Install foundationdb clients for building
+RUN apt-get update && apt-get install -y wget && \
+    wget https://github.com/apple/foundationdb/releases/download/7.1.41/foundationdb-clients_7.1.41-1_amd64.deb && \
+    dpkg -i foundationdb-clients_7.1.41-1_amd64.deb && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /usr/src/aeroshield-backend
+COPY Cargo.toml ./
+COPY src ./src
+
+# Build for release
+RUN cargo build --release
+
+# ==========================================
+# Runtime environment
+# ==========================================
+FROM debian:bookworm-slim
+
+# Install nmap, ca-certificates, and foundationdb clients
+RUN apt-get update && apt-get install -y nmap nmap-common ca-certificates wget && \
+    wget https://github.com/apple/foundationdb/releases/download/7.1.41/foundationdb-clients_7.1.41-1_amd64.deb && \
+    dpkg -i foundationdb-clients_7.1.41-1_amd64.deb && \
+    rm foundationdb-clients_7.1.41-1_amd64.deb && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Install Python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY . .
+# Copy the compiled binary from the builder
+COPY --from=builder /usr/src/aeroshield-backend/target/release/aeroshield-backend /app/aeroshield-backend
 
 EXPOSE 8000
 
-# Run with hot-reload for development
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+ENV ENVIRONMENT=production
+
+CMD ["/app/aeroshield-backend"]
