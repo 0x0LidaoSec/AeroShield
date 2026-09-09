@@ -30,3 +30,6 @@ Thumbs.db
 
 # Zeek logs (managed via Docker volumes)
 zeek/logs/
+
+backend/target/
+frontend/target/
