@@ -1,11 +1,12 @@
 # ==========================================
 # AeroShield — Yew Frontend (WebAssembly)
 # ==========================================
-FROM rust:1.80-slim as builder
+FROM rust:slim as builder
 
-# Install target wasm32 and trunk bundler
-RUN rustup target add wasm32-unknown-unknown && \
-    cargo install trunk
+# Install dependencies, target wasm32 and trunk bundler
+RUN apt-get update && apt-get install -y pkg-config libssl-dev wget && \
+    rustup target add wasm32-unknown-unknown && \
+    wget -qO- https://github.com/trunk-rs/trunk/releases/download/v0.21.4/trunk-x86_64-unknown-linux-gnu.tar.gz | tar -xzf- -C /usr/local/cargo/bin
 
 WORKDIR /usr/src/aeroshield-frontend
 
@@ -13,8 +14,7 @@ COPY Cargo.toml ./
 COPY index.html ./
 COPY src ./src
 
-# Copy CSS from original frontend
-COPY ../frontend/src/*.css ./
+
 
 # Build the WebAssembly bundle
 RUN trunk build --release

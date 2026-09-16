@@ -56,4 +56,5 @@ pub struct Target {
     pub target_type: String,
     pub services_expected: Vec<String>,
     pub description: String,
+    pub cves: Vec<String>,
 }

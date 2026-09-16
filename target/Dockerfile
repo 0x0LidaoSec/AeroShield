@@ -1,54 +1,48 @@
-# ==============================================================
-# AeroShield — Vulnerable Target Container
-# Simulates a connected airport security device (IoT/OT)
-# with intentionally weak services for audit demonstration.
-#
-# ⚠️  FOR DEMONSTRATION PURPOSES ONLY — DO NOT USE IN PRODUCTION
-# ==============================================================
+FROM ubuntu:22.04
 
-FROM alpine:3.19
+ENV DEBIAN_FRONTEND=noninteractive
 
-LABEL maintainer="UNDERTAKER — CNISAI/AVSEC 2026"
-LABEL description="Simulated vulnerable airport security device"
+# Install target services: Telnet, SNMP, Redis, OpenSSH
+RUN apt-get update && apt-get install -y \
+    openbsd-inetd \
+    telnetd \
+    snmpd \
+    redis-server \
+    wget \
+    net-tools \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install intentionally vulnerable services:
-# - busybox-extras: provides telnetd (Telnet daemon, no encryption)
-# - net-snmp: SNMP v1 agent (community string "public", no auth)
-# - darkhttpd: minimal HTTP server (simulates legacy web management)
-# - openrc: service management
-RUN apk add --no-cache \
-    busybox-extras \
-    net-snmp \
-    net-snmp-tools \
-    darkhttpd \
-    bash
+# ----------------------------------------------------
+# 1. SNMPv1 Public Community (CVE-2002-0012/0013)
+# ----------------------------------------------------
+RUN echo "rocommunity public" > /etc/snmp/snmpd.conf \
+    && echo "sysLocation Server Room" >> /etc/snmp/snmpd.conf \
+    && echo "sysContact admin@aeroshield.local" >> /etc/snmp/snmpd.conf \
+    && sed -i 's/agentaddress  127.0.0.1/agentaddress  0.0.0.0/g' /etc/snmp/snmpd.conf
 
-# Create a weak user account (admin/admin — deliberately insecure)
-RUN echo "admin:admin" | chpasswd 2>/dev/null || \
-    (adduser -D admin && echo "admin:admin" | chpasswd)
+# ----------------------------------------------------
+# 2. Telnet Cleartext & Default Credentials
+# ----------------------------------------------------
+RUN echo "telnet stream tcp nowait root /usr/sbin/tcpd /usr/sbin/in.telnetd" >> /etc/inetd.conf
+RUN echo "root:admin123" | chpasswd
+RUN useradd -m -s /bin/bash admin && echo "admin:admin" | chpasswd
 
-# SNMP configuration — community string "public", SNMPv1 only
-RUN mkdir -p /etc/snmp && \
-    echo 'rocommunity public' > /etc/snmp/snmpd.conf && \
-    echo 'syslocation "Airport Terminal Gate 7"' >> /etc/snmp/snmpd.conf && \
-    echo 'syscontact "admin@airport-security.local"' >> /etc/snmp/snmpd.conf && \
-    echo 'sysname "SecGate-T7-001"' >> /etc/snmp/snmpd.conf
+# ----------------------------------------------------
+# 3. Redis Unauthorized Access & RCE (CVE-2022-0543)
+# ----------------------------------------------------
+# Vulnerable Debian/Ubuntu package configuration
+# Bind to all interfaces, disable protected mode
+RUN sed -i 's/bind 127.0.0.1 ::1/bind 0.0.0.0/' /etc/redis/redis.conf \
+    && sed -i 's/protected-mode yes/protected-mode no/' /etc/redis/redis.conf
 
-# Create a fake management web page
-RUN mkdir -p /var/www && \
-    echo '<!DOCTYPE html><html><head><title>SecGate-T7-001 Management</title></head>' > /var/www/index.html && \
-    echo '<body style="font-family:monospace;background:#1a1a2e;color:#0f0;padding:2em;">' >> /var/www/index.html && \
-    echo '<h1>SecGate-T7-001 — Airport Security Gate</h1>' >> /var/www/index.html && \
-    echo '<p>Firmware: v2.1.3 (2019-04-12)</p>' >> /var/www/index.html && \
-    echo '<p>Status: OPERATIONAL</p>' >> /var/www/index.html && \
-    echo '<p>⚠️ Default credentials active — admin/admin</p>' >> /var/www/index.html && \
-    echo '<hr/><p><em>Management Console v1.0 — UNAUTHORIZED ACCESS PROHIBITED</em></p>' >> /var/www/index.html && \
-    echo '</body></html>' >> /var/www/index.html
+# Create an entrypoint script
+RUN echo '#!/bin/bash\n\
+service snmpd start\n\
+/etc/init.d/openbsd-inetd start\n\
+service redis-server start\n\
+tail -f /dev/null' > /entrypoint.sh \
+    && chmod +x /entrypoint.sh
 
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
-
-# Expose vulnerable services
-EXPOSE 23 80 161/udp
+EXPOSE 23 161/udp 6379
 
 ENTRYPOINT ["/entrypoint.sh"]

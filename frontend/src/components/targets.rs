@@ -19,8 +19,10 @@ pub fn target_list(props: &TargetListProps) -> Html {
 
             <div class="targets-grid">
                 { for props.targets.iter().map(|target| {
-                    let ip = target.ip.clone();
-                    let on_scan = props.on_scan.clone();
+                    let ip1 = target.ip.clone();
+                    let on_scan1 = props.on_scan.clone();
+                    let ip2 = target.ip.clone();
+                    let on_scan2 = props.on_scan.clone();
                     let is_scanning = props.is_scanning;
 
                     html! {
@@ -52,26 +54,20 @@ pub fn target_list(props: &TargetListProps) -> Html {
                                     class="btn btn--primary btn--sm"
                                     disabled={is_scanning}
                                     onclick={Callback::from(move |_| {
-                                        on_scan.emit((ip.clone(), "quick".to_string()))
+                                        on_scan1.emit((ip1.clone(), "quick".to_string()))
                                     })}
                                 >
                                     {"⚡ Scan Rapide"}
                                 </button>
-                                {
-                                    let ip2 = target.ip.clone();
-                                    let on_scan2 = props.on_scan.clone();
-                                    html! {
-                                        <button
-                                            class="btn btn--secondary btn--sm"
-                                            disabled={is_scanning}
-                                            onclick={Callback::from(move |_| {
-                                                on_scan2.emit((ip2.clone(), "full".to_string()))
-                                            })}
-                                        >
-                                            {"🔬 Scan Complet"}
-                                        </button>
-                                    }
-                                }
+                                <button
+                                    class="btn btn--secondary btn--sm"
+                                    disabled={is_scanning}
+                                    onclick={Callback::from(move |_| {
+                                        on_scan2.emit((ip2.clone(), "full".to_string()))
+                                    })}
+                                >
+                                    {"🔬 Scan Complet"}
+                                </button>
                             </div>
                         </div>
                     }

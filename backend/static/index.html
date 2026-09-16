@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroShield — Aviation Cybersecurity Platform</title>
+    <meta name="description" content="Plateforme d'audit cybersécurité pour équipements IoT/OT aéroportuaires — CNISAI/AVSEC 2026">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ============================================ -->
+    <!-- Sidebar -->
+    <!-- ============================================ -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar__logo">
+            <div class="sidebar__logo-icon">🛡️</div>
+            <div class="sidebar__logo-text">
+                <span class="sidebar__logo-title">AeroShield</span>
+                <span class="sidebar__logo-sub">CNISAI · AVSEC 2026</span>
+            </div>
+        </div>
+
+        <nav class="sidebar__nav">
+            <a href="#" class="sidebar__link sidebar__link--active" data-view="dashboard" id="nav-dashboard">
+                <span class="sidebar__link-icon">📊</span>
+                <span>Dashboard</span>
+            </a>
+            <a href="#" class="sidebar__link" data-view="targets" id="nav-targets">
+                <span class="sidebar__link-icon">🎯</span>
+                <span>Cibles</span>
+            </a>
+            <a href="#" class="sidebar__link" data-view="scan" id="nav-scan">
+                <span class="sidebar__link-icon">🔍</span>
+                <span>Scanner</span>
+            </a>
+            <a href="#" class="sidebar__link" data-view="reports" id="nav-reports">
+                <span class="sidebar__link-icon">📋</span>
+                <span>Rapports</span>
+            </a>
+        </nav>
+
+        <div class="sidebar__footer">
+            <div class="sidebar__status" id="status-indicator">
+                <span class="sidebar__status-dot"></span>
+                <span class="sidebar__status-text">Connecting...</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ============================================ -->
+    <!-- Main Content -->
+    <!-- ============================================ -->
+    <main class="main">
+        <header class="topbar">
+            <h1 class="topbar__title" id="page-title">Dashboard</h1>
+            <div class="topbar__actions">
+                <span class="topbar__time" id="clock"></span>
+            </div>
+        </header>
+
+        <!-- Dashboard View -->
+        <section class="view view--active" id="view-dashboard">
+            <div class="stats-grid" id="stats-grid">
+                <div class="stat-card stat-card--blue">
+                    <div class="stat-card__icon">🎯</div>
+                    <div class="stat-card__value" id="stat-targets">—</div>
+                    <div class="stat-card__label">Cibles Actives</div>
+                </div>
+                <div class="stat-card stat-card--green">
+                    <div class="stat-card__icon">🔍</div>
+                    <div class="stat-card__value" id="stat-scans">0</div>
+                    <div class="stat-card__label">Scans Effectués</div>
+                </div>
+                <div class="stat-card stat-card--orange">
+                    <div class="stat-card__icon">🔓</div>
+                    <div class="stat-card__value" id="stat-ports">0</div>
+                    <div class="stat-card__label">Ports Ouverts</div>
+                </div>
+                <div class="stat-card stat-card--red">
+                    <div class="stat-card__icon">⚠️</div>
+                    <div class="stat-card__value" id="stat-vulns">0</div>
+                    <div class="stat-card__label">CVE Référencées</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel__header">
+                    <h2 class="panel__title">🗺️ Architecture du Réseau</h2>
+                </div>
+                <div class="panel__body">
+                    <div class="network-map" id="network-map">
+                        <!-- Filled by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel__header">
+                    <h2 class="panel__title">📡 Dernière Activité</h2>
+                </div>
+                <div class="panel__body">
+                    <div id="activity-log" class="activity-log">
+                        <p class="text-muted">Aucun scan effectué. Lancez un scan depuis l'onglet Scanner.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Targets View -->
+        <section class="view" id="view-targets">
+            <div class="targets-grid" id="targets-grid">
+                <!-- Filled by JS -->
+            </div>
+        </section>
+
+        <!-- Scan View -->
+        <section class="view" id="view-scan">
+            <div class="panel">
+                <div class="panel__header">
+                    <h2 class="panel__title">🔍 Lancer un Scan</h2>
+                </div>
+                <div class="panel__body">
+                    <form id="scan-form" class="scan-form">
+                        <div class="form-group">
+                            <label for="scan-target">Cible</label>
+                            <select id="scan-target" class="form-select">
+                                <option value="172.28.0.0/24">🌐 Tout le réseau (172.28.0.0/24)</option>
+                                <!-- Filled by JS -->
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="scan-type">Type de Scan</label>
+                            <select id="scan-type" class="form-select">
+                                <option value="quick">⚡ Rapide (Top 1000 ports)</option>
+                                <option value="full">🔬 Complet (Tous les ports)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="scan-ports">Ports spécifiques (optionnel)</label>
+                            <input type="text" id="scan-ports" class="form-input" placeholder="ex: 21,22,80,443,8080">
+                        </div>
+                        <button type="submit" class="btn btn--primary btn--lg" id="btn-scan">
+                            🚀 Lancer le Scan
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="panel" id="scan-progress-panel" style="display:none;">
+                <div class="panel__header">
+                    <h2 class="panel__title">⏳ Scan en cours...</h2>
+                </div>
+                <div class="panel__body">
+                    <div class="progress-bar">
+                        <div class="progress-bar__fill" id="scan-progress"></div>
+                    </div>
+                    <p class="text-muted" id="scan-status-text">Initialisation...</p>
+                </div>
+            </div>
+
+            <div class="panel" id="scan-result-panel" style="display:none;">
+                <div class="panel__header">
+                    <h2 class="panel__title">✅ Résultats du Scan</h2>
+                </div>
+                <div class="panel__body" id="scan-results">
+                    <!-- Filled by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Reports View -->
+        <section class="view" id="view-reports">
+            <div class="panel">
+                <div class="panel__header">
+                    <h2 class="panel__title">📋 Rapports de Scan</h2>
+                    <button class="btn btn--danger btn--sm" id="btn-clear-reports">🗑️ Tout Supprimer</button>
+                </div>
+                <div class="panel__body" id="reports-list">
+                    <p class="text-muted">Aucun rapport disponible.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>

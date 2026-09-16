@@ -1,22 +1,19 @@
 # ==============================================================
-# AeroShield — Docker Compose
-# Cybersecurity audit platform for airport IoT/OT equipment
+# AeroShield — Docker Compose (Targets uniquement)
+# Le backend et le frontend tournent en natif sur WSL.
+# Seules les cibles vulnérables sont Dockerisées.
 # UNDERTAKER — CNISAI/AVSEC 2026 (ANAC-Togo)
 #
 # ⚠️  FOR DEMONSTRATION & AUDIT PURPOSES ONLY
 # ==============================================================
 
 services:
-  # ===============================================================
-  #  VULNERABLE TARGETS — Airport IoT/OT Equipment Simulation
-  # ===============================================================
-
   # ---------------------------------------------------------------
-  # TARGET-1: Security Gate Controller (Custom Alpine)
-  # CVE Simulation: SNMPv1 public community, Telnet cleartext,
-  #   default credentials admin/admin
-  # Known Weaknesses: CVE-2002-0012/0013 (SNMPv1), CWE-521
-  # Ports: Telnet (23), HTTP (80), SNMP (161/udp)
+  # TARGET-1: Airport Security Gate Controller (IoT)
+  # CVE: SNMPv1 public community (CVE-2002-0012/0013),
+  #   Telnet cleartext, default creds admin/admin,
+  #   Redis RCE (CVE-2022-0543)
+  # Ports: Telnet (23), SNMP (161/udp), Redis (6379)
   # ---------------------------------------------------------------
   target-1:
     build:
@@ -30,7 +27,7 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # TARGET-2: Metasploitable2 — Full Vulnerable OS
+  # TARGET-2: Legacy Aviation Maintenance Server (Metasploitable2)
   # Real CVEs: CVE-2011-2523 (vsftpd 2.3.4 backdoor),
   #   CVE-2012-1823 (PHP-CGI), CVE-2014-3566 (SSLv3 POODLE),
   #   CVE-2010-1938 (Samba), CVE-2012-5166 (BIND9)
@@ -47,13 +44,14 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # TARGET-3: Vulnerable SSH Server (OpenSSH 7.2)
-  # Real CVEs: CVE-2016-6210 (user enumeration),
-  #   CVE-2016-0777 (roaming info leak), CWE-521 (weak passwords)
-  # Ports: 22 (SSH)
+  # TARGET-3: Flight Information Display System (FIDS) Backend
+  # Real CVEs: CVE-2017-12617 (Tomcat RCE), CVE-2012-2122 (MySQL)
+  # Ports: 8080 (HTTP/Tomcat), 3306 (MySQL)
   # ---------------------------------------------------------------
   target-3:
-    image: vulnerables/cve-2016-6515
+    build:
+      context: .
+      dockerfile: target-3/Dockerfile
     container_name: aeroshield-target-3
     hostname: target-3
     networks:
@@ -62,13 +60,15 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # TARGET-4: Vulnerable Apache Struts (RCE)
-  # Real CVE: CVE-2017-5638 (Apache Struts2 RCE — Equifax breach)
-  # CVSS: 10.0 CRITICAL
-  # Ports: 8080 (HTTP)
+  # TARGET-4: Baggage Handling System (BHS) PLC / Storage
+  # Real CVE: CVE-2017-5638 (Apache Struts2 RCE),
+  #   CVE-2017-7494 (SambaCry)
+  # Ports: 139, 445 (SMB), 8080 (HTTP/Struts2)
   # ---------------------------------------------------------------
   target-4:
-    image: piesecurity/apache-struts2-cve-2017-5638
+    build:
+      context: .
+      dockerfile: target-4/Dockerfile
     container_name: aeroshield-target-4
     hostname: target-4
     networks:
@@ -77,183 +77,20 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # TARGET-5: Vulnerable Samba (SMB)
-  # Real CVE: CVE-2017-7494 (SambaCry — Remote Code Execution)
-  # CVSS: 9.8 CRITICAL
-  # Ports: 139, 445 (SMB)
+  # TARGET-5: Passenger Check-In Kiosk / Access Control Panel
+  # Real CVEs: CVE-2015-1427 (Elasticsearch RCE),
+  #   CVE-2016-6210 (SSH user enum), OWASP Top 10 via DVWA
+  # Ports: 22 (SSH), 80 (HTTP), 9200/9300 (Elasticsearch)
   # ---------------------------------------------------------------
   target-5:
-    image: vulnerables/cve-2017-7494
+    build:
+      context: .
+      dockerfile: target-5/Dockerfile
     container_name: aeroshield-target-5
     hostname: target-5
     networks:
       aeroshield-net:
         ipv4_address: 172.28.0.14
-    restart: unless-stopped
-
-  # ---------------------------------------------------------------
-  # TARGET-6: Vulnerable MySQL
-  # Real CVE: CVE-2012-2122 (MySQL auth bypass — memcmp timing)
-  # CVSS: 5.1
-  # Ports: 3306 (MySQL)
-  # ---------------------------------------------------------------
-  target-6:
-    image: vulnerables/cve-2012-2122
-    container_name: aeroshield-target-6
-    hostname: target-6
-    networks:
-      aeroshield-net:
-        ipv4_address: 172.28.0.15
-    restart: unless-stopped
-
-  # ---------------------------------------------------------------
-  # TARGET-7: Vulnerable Tomcat (Manager RCE)
-  # Real CVE: CVE-2017-12617 (Apache Tomcat PUT JSP Upload RCE)
-  # CVSS: 8.1 HIGH
-  # Ports: 8080 (HTTP)
-  # ---------------------------------------------------------------
-  target-7:
-    image: vulhub/tomcat:8.0
-    container_name: aeroshield-target-7
-    hostname: target-7
-    networks:
-      aeroshield-net:
-        ipv4_address: 172.28.0.16
-    restart: unless-stopped
-
-  # ---------------------------------------------------------------
-  # TARGET-8: Vulnerable Elasticsearch (RCE)
-  # Real CVE: CVE-2015-1427 (Elasticsearch Groovy sandbox bypass)
-  # CVSS: 7.5 HIGH
-  # Ports: 9200 (HTTP), 9300 (Transport)
-  # ---------------------------------------------------------------
-  target-8:
-    image: vulhub/elasticsearch:1.4.4
-    container_name: aeroshield-target-8
-    hostname: target-8
-    networks:
-      aeroshield-net:
-        ipv4_address: 172.28.0.17
-    restart: unless-stopped
-
-  # ---------------------------------------------------------------
-  # TARGET-9: Vulnerable Redis (Unauthorized Access)
-  # Real CVE: CVE-2022-0543 (Redis Lua sandbox escape → RCE)
-  # CVSS: 10.0 CRITICAL
-  # Ports: 6379 (Redis)
-  # ---------------------------------------------------------------
-  target-9:
-    image: vulhub/redis:5.0.7
-    container_name: aeroshield-target-9
-    hostname: target-9
-    networks:
-      aeroshield-net:
-        ipv4_address: 172.28.0.18
-    restart: unless-stopped
-
-  # ---------------------------------------------------------------
-  # TARGET-10: DVWA (Damn Vulnerable Web Application)
-  # Known Weaknesses: SQL Injection, XSS, CSRF, Command Injection,
-  #   File Upload, File Inclusion (OWASP Top 10)
-  # Ports: 80 (HTTP)
-  # ---------------------------------------------------------------
-  target-10:
-    image: vulnerables/web-dvwa
-    container_name: aeroshield-target-10
-    hostname: target-10
-    networks:
-      aeroshield-net:
-        ipv4_address: 172.28.0.19
-    restart: unless-stopped
-
-  # ===============================================================
-  #  PLATFORM SERVICES
-  # ===============================================================
-
-  # ---------------------------------------------------------------
-  # ZEEK: Passive network traffic analyzer (IDS)
-  # network_mode: host → Zeek runs on the HOST network stack,
-  # so it sees the Docker bridge interface (br-xxxx) and captures
-  # ALL traffic between targets, backend, and scanners in real-time.
-  # ---------------------------------------------------------------
-  zeek:
-    build:
-      context: ./zeek
-      dockerfile: Dockerfile
-    container_name: aeroshield-zeek
-    hostname: zeek
-    network_mode: host
-    volumes:
-      - zeek-logs:/var/log/zeek
-    restart: unless-stopped
-    privileged: true
-    cap_add:
-      - NET_RAW
-      - NET_ADMIN
-    environment:
-      - ZEEK_TARGET_SUBNET=172.28.0.0/24
-
-  # ---------------------------------------------------------------
-  # FOUNDATIONDB: Distributed Key-Value Store
-  # ---------------------------------------------------------------
-  foundationdb:
-    image: foundationdb/foundationdb:7.1.41
-    container_name: aeroshield-fdb
-    hostname: foundationdb
-    ports:
-      - "4500:4500"
-    networks:
-      aeroshield-net:
-        ipv4_address: 172.28.0.50
-    volumes:
-      - fdb-data:/var/fdb/data
-    restart: unless-stopped
-
-  # ---------------------------------------------------------------
-  # BACKEND: Axum (Rust) — scan orchestrator + AI + CVE pipeline
-  # ---------------------------------------------------------------
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: aeroshield-backend
-    hostname: backend
-    ports:
-      - "8000:8000"
-    networks:
-      aeroshield-net:
-        ipv4_address: 172.28.0.30
-    environment:
-      - ENVIRONMENT=development
-      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000
-      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
-      - AI_MODEL=${AI_MODEL:-deepseek-chat}
-      - NVD_API_KEY=${NVD_API_KEY:-}
-      - TARGET_NETWORK=172.28.0.0/24
-      - FDB_CLUSTER_FILE=/etc/foundationdb/fdb.cluster
-    volumes:
-      - zeek-logs:/var/log/zeek:ro
-    depends_on:
-      - foundationdb
-      - zeek
-    restart: unless-stopped
-
-  # ---------------------------------------------------------------
-  # FRONTEND: Yew (WebAssembly) — cybersecurity dashboard
-  # ---------------------------------------------------------------
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: aeroshield-frontend
-    hostname: frontend
-    ports:
-      - "5173:80"
-    networks:
-      aeroshield-net:
-        ipv4_address: 172.28.0.40
-    depends_on:
-      - backend
     restart: unless-stopped
 
 # ---------------------------------------------------------------
@@ -266,12 +103,3 @@ networks:
       config:
         - subnet: 172.28.0.0/24
           gateway: 172.28.0.1
-
-# ---------------------------------------------------------------
-# Volumes
-# ---------------------------------------------------------------
-volumes:
-  zeek-logs:
-    driver: local
-  fdb-data:
-    driver: local
