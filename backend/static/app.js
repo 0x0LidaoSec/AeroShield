@@ -277,7 +277,7 @@ function renderScanResults(result) {
         aiHtml = `
             <div class="ai-report ai-severity-${ai.severity.toLowerCase()}">
                 <div class="ai-report__header">
-                    <h3>🧠 Rapport d'Analyse IA</h3>
+                    <h3>🛡️ Analyse Heuristique Avancée</h3>
                     <span class="badge badge--${getSeverityColor(ai.severity)}">Sécurité: ${ai.severity}</span>
                 </div>
                 <div class="ai-report__body">
@@ -302,11 +302,11 @@ function renderScanResults(result) {
     } else if (result.scan_id && result.hosts_up > 0) {
         aiHtml = `
             <div class="ai-report-cta" id="ai-cta-container">
-                <p>Détectez les vulnérabilités complexes avec notre moteur d'IA d'audit.</p>
+                <p>Détection approfondie via moteur de corrélation heuristique.</p>
                 <button class="btn btn--primary" id="btn-ai-analyze" onclick="analyzeWithAI('${result.scan_id}')">
-                    🧠 Générer le Rapport IA
+                    🛡️ Lancer l'Audit Avancé
                 </button>
-                <p id="ai-loading-text" style="display: none;" class="text-muted">⏳ Analyse en cours par l'IA...</p>
+                <p id="ai-loading-text" style="display: none;" class="text-muted">⏳ Analyse heuristique en cours...</p>
             </div>
         `;
     }
@@ -330,7 +330,7 @@ async function analyzeWithAI(scanId) {
         const resp = await fetch(`${API_BASE}/api/scan/${scanId}/analyze`, { method: 'POST' });
         const data = await resp.json();
 
-        if (!resp.ok) throw new Error(data.error || 'Erreur IA');
+        if (!resp.ok) throw new Error(data.error || 'Erreur du moteur d\'analyse');
 
         // Reload report details
         showReportDetail(scanId);
@@ -419,7 +419,7 @@ async function pollScanStatus(scanId) {
             
             if (!result.ai_analysis && result.hosts_up > 0) {
                 document.getElementById('scan-status-text').textContent = 
-                    `Scan terminé. Génération du rapport IA en cours...`;
+                    `Scan terminé. Exécution de l'analyse heuristique...`;
                 analyzeWithAI(scanId);
                 return; // Wait for analyzeWithAI to complete and render
             }
