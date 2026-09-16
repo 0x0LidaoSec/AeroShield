@@ -17,6 +17,7 @@ use tracing::{error, info};
 
 use aeroshield_backend::models::{ScanRequest, ScanResult, Target};
 use aeroshield_backend::scanner;
+use aeroshield_backend::ai;
 
 // ============================================================
 // Application State
@@ -34,6 +35,8 @@ struct AppState {
 
 #[tokio::main]
 async fn main() {
+    dotenvy::dotenv().ok(); // Load .env file if present
+
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -64,6 +67,7 @@ async fn main() {
         .route("/api/stats", get(get_dashboard_stats))
         .route("/api/scan", post(start_scan))
         .route("/api/scan/:scan_id", get(get_scan_status).delete(delete_scan))
+        .route("/api/scan/:scan_id/analyze", post(analyze_scan))
         .route("/api/reports", get(get_reports).delete(clear_reports))
         .route("/api/reports/:scan_id", get(get_report))
         // Static frontend
@@ -353,4 +357,49 @@ async fn clear_reports(State(state): State<AppState>) -> impl IntoResponse {
     let count = results.len();
     results.clear();
     Json(json!({"message": format!("Cleared {} reports", count)}))
+}
+
+async fn analyze_scan(
+    State(state): State<AppState>,
+    Path(scan_id): Path<String>,
+) -> impl IntoResponse {
+    let api_key = match env::var("DEEPSEEK_API_KEY") {
+        Ok(key) if !key.is_empty() => key,
+        _ => return (StatusCode::SERVICE_UNAVAILABLE, Json(json!({"error": "DEEPSEEK_API_KEY not configured"}))),
+    };
+
+    let nmap_results = {
+        let results = state.scan_results.read().await;
+        match results.get(&scan_id) {
+            Some(result) if result.status == "completed" => {
+                if let Some(ref ai_data) = result.ai_analysis {
+                    return (StatusCode::OK, Json(json!(ai_data)));
+                }
+                json!(result.hosts)
+            }
+            Some(_) => return (StatusCode::BAD_REQUEST, Json(json!({"error": "Scan is not completed yet"}))),
+            None => return (StatusCode::NOT_FOUND, Json(json!({"error": "Scan not found"}))),
+        }
+    };
+
+    info!("🤖 Starting AI analysis for scan {}", scan_id);
+    let client = reqwest::Client::new();
+    // Pass empty object for Zeek results since we removed Zeek
+    let zeek_results = json!({});
+
+    let ai_model = env::var("AI_MODEL").unwrap_or_else(|_| "deepseek-chat".into());
+
+    match ai::analyze_scan_results(&client, &api_key, &ai_model, &nmap_results, &zeek_results).await {
+        Ok(analysis) => {
+            let mut results = state.scan_results.write().await;
+            if let Some(result) = results.get_mut(&scan_id) {
+                result.ai_analysis = Some(analysis.clone());
+            }
+            (StatusCode::OK, Json(analysis))
+        }
+        Err(e) => {
+            error!("❌ AI analysis failed for scan {}: {}", scan_id, e);
+            (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": format!("AI Analysis failed: {}", e)})))
+        }
+    }
 }

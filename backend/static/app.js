@@ -269,6 +269,79 @@ function renderScanResults(result) {
             ` : '<p class="text-muted">Aucun service détecté</p>'}
         </div>
     `).join('');
+
+    // AI Analysis Block
+    let aiHtml = '';
+    if (result.ai_analysis) {
+        const ai = result.ai_analysis;
+        aiHtml = `
+            <div class="ai-report ai-severity-${ai.severity.toLowerCase()}">
+                <div class="ai-report__header">
+                    <h3>🧠 Rapport d'Analyse IA</h3>
+                    <span class="badge badge--${getSeverityColor(ai.severity)}">Sécurité: ${ai.severity}</span>
+                </div>
+                <div class="ai-report__body">
+                    <h4>Résumé Exécutif</h4>
+                    <p>${escHtml(ai.executive_summary_fr)}</p>
+                    
+                    <h4>Plan de Remédiation</h4>
+                    <ul class="ai-remediation-list">
+                        ${ai.remediation_plan.map(step => `
+                            <li>
+                                <span class="badge badge--dark">${escHtml(step.priority)}</span>
+                                ${escHtml(step.step_fr)}
+                            </li>
+                        `).join('')}
+                    </ul>
+
+                    <h4>Commande Recommandée</h4>
+                    <pre class="ai-command"><code>${escHtml(ai.recommended_scan_command)}</code></pre>
+                </div>
+            </div>
+        `;
+    } else if (result.scan_id && result.hosts_up > 0) {
+        aiHtml = `
+            <div class="ai-report-cta" id="ai-cta-container">
+                <p>Détectez les vulnérabilités complexes avec l'IA DeepSeek.</p>
+                <button class="btn btn--primary" id="btn-ai-analyze" onclick="analyzeWithAI('${result.scan_id}')">
+                    🧠 Analyser avec l'IA
+                </button>
+                <p id="ai-loading-text" style="display: none;" class="text-muted">⏳ Analyse en cours par l'IA...</p>
+            </div>
+        `;
+    }
+
+    container.innerHTML += aiHtml;
+}
+
+function getSeverityColor(sev) {
+    const map = { 'CRITICAL': 'red', 'HIGH': 'orange', 'MEDIUM': 'yellow', 'LOW': 'blue' };
+    return map[sev] || 'dark';
+}
+
+async function analyzeWithAI(scanId) {
+    const btn = document.getElementById('btn-ai-analyze');
+    const loadingText = document.getElementById('ai-loading-text');
+    
+    if (btn) btn.style.display = 'none';
+    if (loadingText) loadingText.style.display = 'block';
+
+    try {
+        const resp = await fetch(`${API_BASE}/api/scan/${scanId}/analyze`, { method: 'POST' });
+        const data = await resp.json();
+
+        if (!resp.ok) throw new Error(data.error || 'Erreur IA');
+
+        // Reload report details
+        showReportDetail(scanId);
+    } catch (err) {
+        console.error('AI Analysis failed:', err);
+        if (loadingText) {
+            loadingText.textContent = `❌ Erreur: ${err.message}`;
+            loadingText.style.color = 'var(--c-danger)';
+        }
+        if (btn) btn.style.display = 'inline-block';
+    }
 }
 
 // ============================================================
