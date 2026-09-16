@@ -302,9 +302,9 @@ function renderScanResults(result) {
     } else if (result.scan_id && result.hosts_up > 0) {
         aiHtml = `
             <div class="ai-report-cta" id="ai-cta-container">
-                <p>Détectez les vulnérabilités complexes avec l'IA DeepSeek.</p>
+                <p>Détectez les vulnérabilités complexes avec notre moteur d'IA d'audit.</p>
                 <button class="btn btn--primary" id="btn-ai-analyze" onclick="analyzeWithAI('${result.scan_id}')">
-                    🧠 Analyser avec l'IA
+                    🧠 Générer le Rapport IA
                 </button>
                 <p id="ai-loading-text" style="display: none;" class="text-muted">⏳ Analyse en cours par l'IA...</p>
             </div>
@@ -416,6 +416,14 @@ async function pollScanStatus(scanId) {
             pollInterval = null;
 
             document.getElementById('scan-progress').style.width = '100%';
+            
+            if (!result.ai_analysis && result.hosts_up > 0) {
+                document.getElementById('scan-status-text').textContent = 
+                    `Scan terminé. Génération du rapport IA en cours...`;
+                analyzeWithAI(scanId);
+                return; // Wait for analyzeWithAI to complete and render
+            }
+
             document.getElementById('scan-status-text').textContent =
                 `Terminé ! ${result.hosts_up} hôte(s) trouvé(s) en ${result.duration_seconds.toFixed(1)}s`;
 
